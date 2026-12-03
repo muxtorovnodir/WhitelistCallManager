@@ -92,7 +92,7 @@ class MainActivity : Activity() {
             hint = "+998901234567"
             textSize = 16f
             inputType = android.text.InputType.TYPE_CLASS_PHONE
-            singleLine = true
+            setSingleLine(true)
         }
         content.addView(numberInput, matchWrap())
 
