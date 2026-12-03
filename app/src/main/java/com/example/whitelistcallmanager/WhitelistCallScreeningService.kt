@@ -6,7 +6,7 @@ import android.telecom.CallScreeningService
 class WhitelistCallScreeningService : CallScreeningService() {
     override fun onScreenCall(details: Call.Details) {
         // Only filter incoming calls. Never interfere with outgoing calls.
-        if (details.direction != Call.Details.DIRECTION_INCOMING) {
+        if (details.callDirection != Call.Details.DIRECTION_INCOMING) {
             respondToCall(details, CallResponse.Builder().build())
             return
         }
