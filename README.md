@@ -1,18 +1,19 @@
-# Call Guard — Whitelist Call Manager 3.3
+# Call Guard 3.4
 
-Android Kotlin project for Samsung Galaxy devices (Android 10+).
+Android Kotlin application for managing an incoming-call whitelist.
 
-## 3.3 improvements
-- Compact dashboard so the whitelist appears much higher on the first screen.
-- Separate accent colors for schedule, call-screening role, and contacts permission.
-- Inner whitelist list scrolls independently from the main screen.
-- Contact picker has a Samsung-inspired separated list, colored initials, phone numbers, and search.
-- Contacts already in the whitelist are marked `WHITELISTDA` and cannot be selected again.
-- Newly selected contacts show `TANLANDI`; multiple new contacts can be added together.
-- Existing whitelist search, A-Z filters, bulk removal, schedule, and launcher icon are retained.
+## 3.4 updates
+- Compressed the status, schedule, permission and whitelist-entry sections so whitelist entries appear higher on the first screen.
+- Kept the whitelist entries in their own bounded scroll area.
+- Moved contact-provider loading off the UI thread to prevent the picker from freezing while Samsung Contacts data is read.
+- Added a short search debounce and in-memory filtering by contact name or phone digits.
+- Contact selection updates the selected row immediately instead of rebuilding the entire contact list after each tap.
+- Existing whitelist contacts remain marked as `WHITELISTDA` and cannot be added again.
 
 ## Build
-GitHub Actions builds a debug APK on pushes to `main` or by manual workflow dispatch.
-Artifact: `WhitelistCallManager-debug-apk`.
+The GitHub Actions workflow builds a debug APK using Gradle. Open **Actions**, select the latest successful run, then download the `WhitelistCallManager-debug-apk` artifact.
 
-The project source is supplied for GitHub Actions build. Verify the workflow succeeds before installing the APK.
+## Notes
+- Android 10+ is required for the Call Screening role.
+- Grant both the Call Screening role and Contacts permission for the intended filtering behavior.
+- Android and carrier behavior can limit screening of private/hidden caller IDs and caller-side announcements.

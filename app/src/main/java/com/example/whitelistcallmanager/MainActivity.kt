@@ -15,6 +15,8 @@ import android.provider.ContactsContract
 import android.database.Cursor
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.Gravity
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
@@ -25,6 +27,7 @@ import android.widget.ScrollView
 import android.widget.HorizontalScrollView
 import android.widget.TextView
 import android.widget.Toast
+import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
     private val navy = Color.rgb(16, 28, 49)
@@ -52,6 +55,9 @@ class MainActivity : Activity() {
     private lateinit var searchInput: EditText
     private lateinit var letterContainer: LinearLayout
     private var selectedLetter: String? = null
+    private val contactExecutor = Executors.newSingleThreadExecutor()
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var contactSearchTask: Runnable? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -68,7 +74,7 @@ class MainActivity : Activity() {
         val scroll = ScrollView(this).apply { setBackgroundColor(pale) }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(12), dp(8), dp(12), dp(16))
+            setPadding(dp(10), dp(5), dp(10), dp(10))
         }
         scroll.addView(root)
         setContentView(scroll)
@@ -77,19 +83,19 @@ class MainActivity : Activity() {
         val statusCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = rounded(navy2, 18)
-            setPadding(dp(14), dp(9), dp(14), dp(9))
+            setPadding(dp(11), dp(6), dp(11), dp(6))
         }
         root.addView(statusCard, fullWidth().apply { topMargin = dp(2) })
-        statusTitle = label("●  HIMOYA HOLATI", 12f, Color.rgb(117, 226, 190), true)
+        statusTitle = label("●  HIMOYA HOLATI", 11f, Color.rgb(117, 226, 190), true)
         statusCard.addView(statusTitle)
-        statusDetails = label("", 12f, Color.WHITE, false).apply { setPadding(0, dp(3), 0, 0) }
+        statusDetails = label("", 11f, Color.WHITE, false).apply { setPadding(0, dp(3), 0, 0) }
         statusCard.addView(statusDetails)
-        countText = label("", 12f, Color.rgb(170, 220, 205), true).apply { setPadding(0, dp(4), 0, 0) }
+        countText = label("", 11f, Color.rgb(170, 220, 205), true).apply { setPadding(0, dp(4), 0, 0) }
         statusCard.addView(countText)
 
         filterButton = actionButton("HIMOYANI YOQISH", teal)
         root.addView(filterButton, fullWidth().apply { topMargin = dp(7) })
-        filterButton.layoutParams = fullWidth().apply { height = dp(44); topMargin = dp(7) }
+        filterButton.layoutParams = fullWidth().apply { height = dp(38); topMargin = dp(5) }
         filterButton.setOnClickListener {
             val next = !PhoneRules.isEnabled(this)
             PhoneRules.setEnabled(this, next)
@@ -98,7 +104,7 @@ class MainActivity : Activity() {
 
         val scheduleCard = card()
         scheduleCard.background = rounded(Color.rgb(235, 249, 246), 16, Color.rgb(205, 235, 225))
-        root.addView(scheduleCard, fullWidth().apply { topMargin = dp(7) })
+        root.addView(scheduleCard, fullWidth().apply { topMargin = dp(5) })
         val scheduleHeader = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         scheduleHeader.addView(label("AVTOMATIK JADVAL", 13f, Color.rgb(20, 111, 126), true), LinearLayout.LayoutParams(0, -2, 1f))
         scheduleCheck = CheckBox(this).apply { text = "Faol"; textSize = 11f; setTextColor(ink); setPadding(0, 0, 0, 0) }
@@ -114,30 +120,30 @@ class MainActivity : Activity() {
         val timeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         startTimeButton = secondaryButton("YOQISH: 22:00").apply { background = rounded(Color.rgb(224, 245, 237), 11); setTextColor(Color.rgb(20, 119, 86)); textSize = 11f }
         endTimeButton = secondaryButton("O‘CHIRISH: 07:00").apply { background = rounded(Color.rgb(255, 237, 229), 11); setTextColor(Color.rgb(166, 82, 37)); textSize = 11f }
-        timeRow.addView(startTimeButton, LinearLayout.LayoutParams(0, dp(36), 1f).apply { marginEnd = dp(5) })
-        timeRow.addView(endTimeButton, LinearLayout.LayoutParams(0, dp(36), 1f).apply { marginStart = dp(5) })
+        timeRow.addView(startTimeButton, LinearLayout.LayoutParams(0, dp(32), 1f).apply { marginEnd = dp(4) })
+        timeRow.addView(endTimeButton, LinearLayout.LayoutParams(0, dp(32), 1f).apply { marginStart = dp(4) })
         scheduleCard.addView(timeRow, fullWidth())
         startTimeButton.setOnClickListener { showTimePicker(true) }
         endTimeButton.setOnClickListener { showTimePicker(false) }
 
         val accessCard = card()
-        root.addView(accessCard, fullWidth().apply { topMargin = dp(7) })
+        root.addView(accessCard, fullWidth().apply { topMargin = dp(5) })
         accessCard.background = rounded(Color.rgb(247, 244, 255), 16, Color.rgb(229, 219, 245))
         accessCard.addView(label("KERAKLI RUXSATLAR", 12f, Color.rgb(130, 83, 20), true))
         val permissionRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         roleButton = secondaryButton("Qo‘ng‘iroq filtri").apply { background = rounded(Color.rgb(225, 238, 255), 10); setTextColor(Color.rgb(42, 86, 151)); textSize = 10f }
-        permissionRow.addView(roleButton, LinearLayout.LayoutParams(0, dp(36), 1f).apply { marginEnd = dp(5); topMargin = dp(5) })
+        permissionRow.addView(roleButton, LinearLayout.LayoutParams(0, dp(32), 1f).apply { marginEnd = dp(4); topMargin = dp(3) })
         roleButton.setOnClickListener { requestScreeningRole() }
         contactsButton = secondaryButton("Kontaktlar ruxsati").apply { background = rounded(Color.rgb(239, 228, 255), 10); setTextColor(Color.rgb(108, 72, 151)); textSize = 10f }
-        permissionRow.addView(contactsButton, LinearLayout.LayoutParams(0, dp(36), 1f).apply { marginStart = dp(5); topMargin = dp(5) })
+        permissionRow.addView(contactsButton, LinearLayout.LayoutParams(0, dp(32), 1f).apply { marginStart = dp(4); topMargin = dp(3) })
         contactsButton.setOnClickListener { requestContactsPermissionIfNeeded(force = true) }
         accessCard.addView(permissionRow, fullWidth())
 
         val listCard = card()
-        root.addView(listCard, fullWidth().apply { topMargin = dp(7) })
+        root.addView(listCard, fullWidth().apply { topMargin = dp(5) })
         listCard.addView(label("WHITELIST", 17f, ink, true))
-        listCard.addView(label("Faqat quyidagi raqamlar qo‘ng‘iroq qila oladi.", 13f, muted, false).apply {
-            setPadding(0, dp(4), 0, dp(12))
+        listCard.addView(label("Faqat quyidagi raqamlar qo‘ng‘iroq qila oladi.", 12f, muted, false).apply {
+            setPadding(0, dp(2), 0, dp(5))
         })
 
         numberInput = EditText(this).apply {
@@ -148,10 +154,11 @@ class MainActivity : Activity() {
             setPadding(dp(12), dp(11), dp(12), dp(11))
             background = rounded(Color.WHITE, 12, Color.rgb(218, 226, 234))
         }
-        listCard.addView(numberInput, fullWidth())
-
-        val addButton = actionButton("＋  RAQAM QO‘SHISH", navy)
-        listCard.addView(addButton, fullWidth().apply { topMargin = dp(9) })
+        val manualRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        manualRow.addView(numberInput, LinearLayout.LayoutParams(0, dp(43), 1f).apply { marginEnd = dp(6) })
+        val addButton = actionButton("＋  QO‘SHISH", navy).apply { textSize = 11f }
+        manualRow.addView(addButton, LinearLayout.LayoutParams(dp(116), dp(43)))
+        listCard.addView(manualRow)
         addButton.setOnClickListener {
             if (PhoneRules.addNumber(this, numberInput.text.toString().trim())) {
                 numberInput.text.clear()
@@ -165,7 +172,7 @@ class MainActivity : Activity() {
         }
 
         val chooseContactButton = secondaryButton("KONTAKTLARDAN TANLASH")
-        listCard.addView(chooseContactButton, fullWidth().apply { topMargin = dp(8) })
+        listCard.addView(chooseContactButton, fullWidth().apply { height = dp(39); topMargin = dp(5) })
         chooseContactButton.setOnClickListener {
             if (checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED) {
                 showMultiContactPicker()
@@ -177,7 +184,7 @@ class MainActivity : Activity() {
             textSize = 14f
             setSingleLine(true)
             inputType = android.text.InputType.TYPE_CLASS_TEXT
-            setPadding(dp(12), dp(10), dp(12), dp(10))
+            setPadding(dp(10), dp(7), dp(10), dp(7))
             background = rounded(Color.rgb(235, 241, 247), 12)
             addTextChangedListener(object : android.text.TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
@@ -185,16 +192,16 @@ class MainActivity : Activity() {
                 override fun afterTextChanged(s: android.text.Editable?) {}
             })
         }
-        listCard.addView(searchInput, fullWidth().apply { topMargin = dp(10) })
+        listCard.addView(searchInput, fullWidth().apply { height = dp(40); topMargin = dp(5) })
 
         val lettersScroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
         letterContainer = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         lettersScroll.addView(letterContainer)
-        listCard.addView(lettersScroll, fullWidth().apply { topMargin = dp(8) })
+        listCard.addView(lettersScroll, fullWidth().apply { height = dp(34); topMargin = dp(4) })
         buildLetterFilters()
 
         bulkRemoveButton = secondaryButton("BELGILANGANLARNI O‘CHIRISH")
-        listCard.addView(bulkRemoveButton, fullWidth().apply { topMargin = dp(8) })
+        listCard.addView(bulkRemoveButton, fullWidth().apply { height = dp(36); topMargin = dp(4) })
         bulkRemoveButton.setOnClickListener {
             if (selectedForRemoval.isEmpty()) toast("Avval o‘chiriladigan raqamlarni belgilang")
             else {
@@ -213,7 +220,7 @@ class MainActivity : Activity() {
         }
         listContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         listScroll.addView(listContainer)
-        listCard.addView(listScroll, LinearLayout.LayoutParams(-1, dp(300)).apply { topMargin = dp(12) })
+        listCard.addView(listScroll, LinearLayout.LayoutParams(-1, dp(260)).apply { topMargin = dp(6) })
 
         refreshScreen()
     }
@@ -245,9 +252,6 @@ class MainActivity : Activity() {
 
         refreshListOnly()
 
-        if (enabled && (!roleHeld || !contactsGranted)) {
-            statusDetails.append("\n\nDIQQAT: To‘liq himoya uchun ikkala ruxsat ham kerak.")
-        }
     }
 
     private fun buildLetterFilters() {
@@ -277,7 +281,7 @@ class MainActivity : Activity() {
         val all = PhoneRules.getNumbers(this).sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { PhoneRules.getDisplayName(this, it) ?: it })
         val numbers = all.filter { number ->
             val name = PhoneRules.getDisplayName(this, number).orEmpty()
-            val matchesQuery = query.isBlank() || name.lowercase().contains(query) || number.contains(query.filter(Char::isDigit))
+            val matchesQuery = query.isBlank() || name.lowercase().contains(query) || (query.filter(Char::isDigit).isNotBlank() && number.contains(query.filter(Char::isDigit)))
             val first = name.firstOrNull()?.uppercaseChar()?.toString()
             val matchesLetter = selectedLetter == null || first == selectedLetter
             matchesQuery && matchesLetter
@@ -332,37 +336,11 @@ class MainActivity : Activity() {
     private data class ContactPhone(val name: String, val number: String)
 
     private fun showMultiContactPicker() {
-        val contacts = mutableListOf<ContactPhone>()
-        val seen = mutableSetOf<String>()
-        val projection = arrayOf(
-            ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
-            ContactsContract.CommonDataKinds.Phone.NUMBER
-        )
-        contentResolver.query(
-            ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
-            projection, null, null,
-            "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} COLLATE NOCASE ASC"
-        )?.use { cursor ->
-            val nameIndex = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME)
-            val numberIndex = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.NUMBER)
-            while (cursor.moveToNext()) {
-                val name = cursor.getString(nameIndex)?.trim().orEmpty()
-                val number = cursor.getString(numberIndex)?.trim().orEmpty()
-                val normalized = PhoneRules.normalize(number)
-                if (name.isNotBlank() && normalized.length in 9..15 && seen.add(normalized)) {
-                    contacts.add(ContactPhone(name, number))
-                }
-            }
-        }
-        if (contacts.isEmpty()) {
-            toast("Telefon kontaktlarida raqam topilmadi")
-            return
-        }
-
         val chosen = mutableSetOf<String>()
+        val contacts = mutableListOf<ContactPhone>()
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(8), dp(16), dp(4))
+            setPadding(dp(14), dp(6), dp(14), dp(4))
         }
         val search = EditText(this).apply {
             hint = "Ism yoki telefon raqamini qidiring"
@@ -372,7 +350,7 @@ class MainActivity : Activity() {
             background = rounded(Color.rgb(235, 243, 248), 12)
         }
         panel.addView(search, fullWidth())
-        val summary = label("Kontaktni tanlang. Oldin qo‘shilganlar alohida ko‘rsatiladi.", 11f, muted, false)
+        val summary = label("Kontaktlar yuklanmoqda…", 11f, muted, false)
         panel.addView(summary.apply { setPadding(0, dp(6), 0, dp(6)) })
         val resultsScroll = ScrollView(this).apply { isFillViewport = true }
         val rows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -389,59 +367,79 @@ class MainActivity : Activity() {
         fun renderRows(queryText: String = "") {
             rows.removeAllViews()
             val query = queryText.trim().lowercase()
-            val filtered = contacts.filter {
-                it.name.lowercase().contains(query) || it.number.filter(Char::isDigit).contains(query.filter(Char::isDigit))
+            val digitQuery = query.filter(Char::isDigit)
+            val filtered = contacts.asSequence().filter {
+                query.isBlank() || it.name.lowercase().contains(query) ||
+                    (digitQuery.isNotBlank() && it.number.filter(Char::isDigit).contains(digitQuery))
+            }.take(250).toList()
+            if (filtered.isEmpty()) {
+                rows.addView(label(if (contacts.isEmpty()) "Kontaktlar topilmadi" else "Qidiruv bo‘yicha kontakt topilmadi", 13f, muted, false)
+                    .apply { setPadding(dp(8), dp(16), dp(8), dp(16)) })
+                return
             }
             filtered.forEach { contact ->
                 val normalized = PhoneRules.normalize(contact.number)
                 val alreadyAdded = PhoneRules.isAllowed(this, contact.number)
+                val isChosen = chosen.contains(normalized)
                 val row = LinearLayout(this).apply {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
-                    setPadding(dp(8), dp(9), dp(8), dp(9))
-                    background = rounded(if (alreadyAdded) Color.rgb(237, 247, 244) else Color.WHITE, 10, Color.rgb(225, 232, 239))
-                    alpha = if (alreadyAdded) 0.78f else 1f
+                    setPadding(dp(8), dp(8), dp(8), dp(8))
+                    background = rounded(if (alreadyAdded) Color.rgb(235, 247, 243) else if (isChosen) Color.rgb(232, 243, 255) else Color.WHITE,
+                        10, Color.rgb(225, 232, 239))
+                    isEnabled = !alreadyAdded
                 }
                 val avatar = TextView(this).apply {
                     text = contact.name.firstOrNull()?.uppercaseChar()?.toString() ?: "?"
-                    textSize = 17f
+                    textSize = 16f
                     typeface = Typeface.DEFAULT_BOLD
                     gravity = Gravity.CENTER
                     setTextColor(Color.rgb(20, 112, 132))
                     background = rounded(Color.rgb(218, 239, 244), 24)
                 }
-                row.addView(avatar, LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginEnd = dp(10) })
+                row.addView(avatar, LinearLayout.LayoutParams(dp(38), dp(38)).apply { marginEnd = dp(9) })
                 val textCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-                textCol.addView(label(contact.name, 14f, ink, true))
-                textCol.addView(label(contact.number, 12f, muted, false).apply { setPadding(0, dp(2), 0, 0) })
+                textCol.addView(label(contact.name, 13f, ink, true))
+                textCol.addView(label(contact.number, 11f, muted, false).apply { setPadding(0, dp(2), 0, 0) })
                 row.addView(textCol, LinearLayout.LayoutParams(0, -2, 1f))
-                val state = label(if (alreadyAdded) "WHITELISTDA" else if (chosen.contains(normalized)) "TANLANDI" else "TANLASH", 10f,
-                    if (alreadyAdded) Color.rgb(31, 137, 103) else if (chosen.contains(normalized)) teal else muted, true)
-                row.addView(state)
+                row.addView(label(if (alreadyAdded) "WHITELISTDA" else if (isChosen) "TANLANDI ✓" else "TANLASH", 10f,
+                    if (alreadyAdded) Color.rgb(31, 137, 103) else if (isChosen) Color.rgb(35, 111, 190) else muted, true))
                 if (!alreadyAdded) {
                     row.setOnClickListener {
                         if (!chosen.add(normalized)) chosen.remove(normalized)
-                        renderRows(search.text.toString())
-                        summary.text = "Yangi tanlanganlar: ${chosen.size} ta"
+                        val picked = chosen.contains(normalized)
+                        row.background = rounded(if (picked) Color.rgb(232, 243, 255) else Color.WHITE, 10, Color.rgb(225, 232, 239))
+                        (row.getChildAt(2) as TextView).apply {
+                            text = if (picked) "TANLANDI ✓" else "TANLASH"
+                            setTextColor(if (picked) Color.rgb(35, 111, 190) else muted)
+                        }
+                        summary.text = "Tanlangan: ${chosen.size} ta • Qidiruv tezkor ishlaydi"
                     }
                 }
-                rows.addView(row, fullWidth().apply { bottomMargin = dp(5) })
-                val separator = android.view.View(this).apply { setBackgroundColor(Color.rgb(232, 237, 242)) }
-                rows.addView(separator, LinearLayout.LayoutParams(-1, dp(1)).apply { bottomMargin = dp(4) })
+                rows.addView(row, fullWidth().apply { bottomMargin = dp(3) })
+                rows.addView(android.view.View(this).apply { setBackgroundColor(Color.rgb(232, 237, 242)) },
+                    LinearLayout.LayoutParams(-1, dp(1)).apply { bottomMargin = dp(3) })
             }
-            if (filtered.isEmpty()) rows.addView(label("Kontakt topilmadi", 13f, muted, false).apply { setPadding(dp(8), dp(16), dp(8), dp(16)) })
         }
+
+        var loaded = false
+        var pendingQuery = ""
+        val debounce = Runnable { if (loaded) renderRows(search.text.toString()) }
         search.addTextChangedListener(object : android.text.TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { renderRows(s?.toString().orEmpty()) }
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                pendingQuery = s?.toString().orEmpty()
+                mainHandler.removeCallbacks(debounce)
+                mainHandler.postDelayed(debounce, 180)
+            }
             override fun afterTextChanged(s: android.text.Editable?) {}
         })
-        renderRows()
+
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 var added = 0
-                contacts.forEach { contact ->
-                    if (chosen.contains(PhoneRules.normalize(contact.number)) && PhoneRules.addNumber(this, contact.number, contact.name)) added++
+                contacts.filter { chosen.contains(PhoneRules.normalize(it.number)) }.forEach { contact ->
+                    if (PhoneRules.addNumber(this, contact.number, contact.name)) added++
                 }
                 toast("$added ta kontakt whitelist’ga qo‘shildi")
                 dialog.dismiss()
@@ -449,6 +447,40 @@ class MainActivity : Activity() {
             }
         }
         dialog.show()
+
+        // Contacts provider can be slow on Samsung devices; never query it on the UI thread.
+        contactExecutor.execute {
+            val loadedContacts = mutableListOf<ContactPhone>()
+            val seen = mutableSetOf<String>()
+            val projection = arrayOf(
+                ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                ContactsContract.CommonDataKinds.Phone.NUMBER
+            )
+            contentResolver.query(
+                ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                projection, null, null,
+                "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} COLLATE NOCASE ASC"
+            )?.use { cursor ->
+                val nameIndex = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME)
+                val numberIndex = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.NUMBER)
+                while (cursor.moveToNext()) {
+                    val name = cursor.getString(nameIndex)?.trim().orEmpty()
+                    val number = cursor.getString(numberIndex)?.trim().orEmpty()
+                    val normalized = PhoneRules.normalize(number)
+                    if (name.isNotBlank() && normalized.length in 9..15 && seen.add(normalized)) {
+                        loadedContacts.add(ContactPhone(name, number))
+                    }
+                }
+            }
+            mainHandler.post {
+                if (!dialog.isShowing) return@post
+                contacts.clear()
+                contacts.addAll(loadedContacts)
+                loaded = true
+                summary.text = "${contacts.size} ta kontakt • Oldin qo‘shilganlar WHITELISTDA deb belgilanadi"
+                renderRows(pendingQuery)
+            }
+        }
     }
 
     private fun showTimePicker(isStart: Boolean) {
@@ -526,7 +558,7 @@ class MainActivity : Activity() {
     private fun card() = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         background = rounded(Color.WHITE, 18, Color.rgb(229, 235, 241))
-        setPadding(dp(12), dp(10), dp(12), dp(10))
+        setPadding(dp(10), dp(7), dp(10), dp(7))
     }
 
     private fun label(value: String, size: Float, color: Int, bold: Boolean) =
