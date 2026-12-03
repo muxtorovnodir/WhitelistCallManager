@@ -1,23 +1,18 @@
-# Call Guard — Whitelist Call Manager 3.2
+# Call Guard — Whitelist Call Manager 3.3
 
-Android/Kotlin loyihasi (Samsung Galaxy M32 va Android 10+ uchun).
+Android Kotlin project for Samsung Galaxy devices (Android 10+).
 
-## 3.2 yangiliklari
-- Yangi Call Guard qalqon + telefon ikonkasiga ega.
-- Kontaktlardan bir nechta raqamni tanlab, kontakt nomi va raqami bilan whitelist'ga qo'shish.
-- Whitelist alohida balandlikdagi ichki ro'yxatda scroll qilinadi.
-- Kontakt nomi yoki raqam bo'yicha qidirish.
-- A–Z harf filtrlari va alifbo tartibida saralash.
-- Bir nechta raqamni belgilab birdan o'chirish yoki alohida o'chirish.
-- Himoya jadvali va qo'lda boshqarish saqlangan.
+## 3.3 improvements
+- Compact dashboard so the whitelist appears much higher on the first screen.
+- Separate accent colors for schedule, call-screening role, and contacts permission.
+- Inner whitelist list scrolls independently from the main screen.
+- Contact picker has a Samsung-inspired separated list, colored initials, phone numbers, and search.
+- Contacts already in the whitelist are marked `WHITELISTDA` and cannot be selected again.
+- Newly selected contacts show `TANLANDI`; multiple new contacts can be added together.
+- Existing whitelist search, A-Z filters, bulk removal, schedule, and launcher icon are retained.
 
-## GitHub orqali APK yig'ish
-1. Arxivni chiqarib oling.
-2. Ichidagi `.github`, `app`, `build.gradle.kts`, `gradle.properties`, `settings.gradle.kts`, `README.md` fayl/papkalarini mavjud GitHub repository'ning `main` branch'iga yuklang va eski fayllarni almashtiring.
-3. `Actions` bo'limida Build Android APK muvaffaqiyatli tugashini kuting.
-4. Build natijasidagi `WhitelistCallManager-debug-apk` artifact'ni yuklab, ZIP ichidan `app-debug.apk` ni oling.
+## Build
+GitHub Actions builds a debug APK on pushes to `main` or by manual workflow dispatch.
+Artifact: `WhitelistCallManager-debug-apk`.
 
-## Muhim Android cheklovlari
-- Kiruvchi qo'ng'iroqlarni filtrlash uchun Call Screening rolini tanlash va kontaktlarga ruxsat berish kerak.
-- Android/ishlab chiqaruvchi batareya optimizatsiyasi jadval ishga tushish vaqtiga ta'sir qilishi mumkin.
-- Operator tarmog'idagi gudok yoki "abonent o'chirilgan" audio xabarini ilova boshqara olmaydi.
+The project source is supplied for GitHub Actions build. Verify the workflow succeeds before installing the APK.

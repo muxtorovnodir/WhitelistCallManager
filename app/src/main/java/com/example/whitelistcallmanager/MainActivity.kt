@@ -68,7 +68,7 @@ class MainActivity : Activity() {
         val scroll = ScrollView(this).apply { setBackgroundColor(pale) }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(22), dp(18), dp(28))
+            setPadding(dp(12), dp(8), dp(12), dp(16))
         }
         scroll.addView(root)
         setContentView(scroll)
@@ -77,18 +77,19 @@ class MainActivity : Activity() {
         val statusCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = rounded(navy2, 18)
-            setPadding(dp(18), dp(16), dp(18), dp(16))
+            setPadding(dp(14), dp(9), dp(14), dp(9))
         }
-        root.addView(statusCard, fullWidth().apply { topMargin = dp(14) })
-        statusTitle = label("HIMOYA HOLATI", 13f, Color.rgb(170, 191, 214), true)
+        root.addView(statusCard, fullWidth().apply { topMargin = dp(2) })
+        statusTitle = label("●  HIMOYA HOLATI", 12f, Color.rgb(117, 226, 190), true)
         statusCard.addView(statusTitle)
-        statusDetails = label("", 15f, Color.WHITE, false).apply { setPadding(0, dp(8), 0, 0) }
+        statusDetails = label("", 12f, Color.WHITE, false).apply { setPadding(0, dp(3), 0, 0) }
         statusCard.addView(statusDetails)
-        countText = label("", 13f, Color.rgb(170, 220, 205), true).apply { setPadding(0, dp(10), 0, 0) }
+        countText = label("", 12f, Color.rgb(170, 220, 205), true).apply { setPadding(0, dp(4), 0, 0) }
         statusCard.addView(countText)
 
         filterButton = actionButton("HIMOYANI YOQISH", teal)
-        root.addView(filterButton, fullWidth().apply { topMargin = dp(12) })
+        root.addView(filterButton, fullWidth().apply { topMargin = dp(7) })
+        filterButton.layoutParams = fullWidth().apply { height = dp(44); topMargin = dp(7) }
         filterButton.setOnClickListener {
             val next = !PhoneRules.isEnabled(this)
             PhoneRules.setEnabled(this, next)
@@ -96,40 +97,44 @@ class MainActivity : Activity() {
         }
 
         val scheduleCard = card()
-        root.addView(scheduleCard, fullWidth().apply { topMargin = dp(14) })
-        scheduleCard.addView(label("AVTOMATIK JADVAL", 16f, ink, true))
-        scheduleCard.addView(label("Himoya belgilangan vaqtda avtomatik yoqiladi va o‘chadi.", 13f, muted, false).apply { setPadding(0, dp(5), 0, dp(8)) })
-        scheduleCheck = CheckBox(this).apply { text = "Jadvalni faollashtirish"; textSize = 14f; setTextColor(ink) }
-        scheduleCard.addView(scheduleCheck)
+        scheduleCard.background = rounded(Color.rgb(235, 249, 246), 16, Color.rgb(205, 235, 225))
+        root.addView(scheduleCard, fullWidth().apply { topMargin = dp(7) })
+        val scheduleHeader = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        scheduleHeader.addView(label("AVTOMATIK JADVAL", 13f, Color.rgb(20, 111, 126), true), LinearLayout.LayoutParams(0, -2, 1f))
+        scheduleCheck = CheckBox(this).apply { text = "Faol"; textSize = 11f; setTextColor(ink); setPadding(0, 0, 0, 0) }
+        scheduleHeader.addView(scheduleCheck)
+        scheduleCard.addView(scheduleHeader)
         scheduleCheck.setOnCheckedChangeListener { _, checked ->
             PhoneRules.setScheduleEnabled(this, checked)
             if (checked) applyScheduleNow()
             refreshScreen()
         }
-        scheduleText = label("", 13f, muted, false).apply { setPadding(0, dp(4), 0, dp(8)) }
+        scheduleText = label("", 1f, muted, false).apply { visibility = android.view.View.GONE }
         scheduleCard.addView(scheduleText)
         val timeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        startTimeButton = secondaryButton("YOQISH: 22:00")
-        endTimeButton = secondaryButton("O‘CHIRISH: 07:00")
-        timeRow.addView(startTimeButton, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(6) })
-        timeRow.addView(endTimeButton, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginStart = dp(6) })
+        startTimeButton = secondaryButton("YOQISH: 22:00").apply { background = rounded(Color.rgb(224, 245, 237), 11); setTextColor(Color.rgb(20, 119, 86)); textSize = 11f }
+        endTimeButton = secondaryButton("O‘CHIRISH: 07:00").apply { background = rounded(Color.rgb(255, 237, 229), 11); setTextColor(Color.rgb(166, 82, 37)); textSize = 11f }
+        timeRow.addView(startTimeButton, LinearLayout.LayoutParams(0, dp(36), 1f).apply { marginEnd = dp(5) })
+        timeRow.addView(endTimeButton, LinearLayout.LayoutParams(0, dp(36), 1f).apply { marginStart = dp(5) })
         scheduleCard.addView(timeRow, fullWidth())
         startTimeButton.setOnClickListener { showTimePicker(true) }
         endTimeButton.setOnClickListener { showTimePicker(false) }
 
         val accessCard = card()
-        root.addView(accessCard, fullWidth().apply { topMargin = dp(14) })
-        accessCard.addView(label("KERAKLI RUXSATLAR", 15f, ink, true))
-        roleButton = secondaryButton("Asosiy qo‘ng‘iroq filtri sifatida tanlash")
-        accessCard.addView(roleButton, fullWidth().apply { topMargin = dp(10) })
+        root.addView(accessCard, fullWidth().apply { topMargin = dp(7) })
+        accessCard.background = rounded(Color.rgb(247, 244, 255), 16, Color.rgb(229, 219, 245))
+        accessCard.addView(label("KERAKLI RUXSATLAR", 12f, Color.rgb(130, 83, 20), true))
+        val permissionRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        roleButton = secondaryButton("Qo‘ng‘iroq filtri").apply { background = rounded(Color.rgb(225, 238, 255), 10); setTextColor(Color.rgb(42, 86, 151)); textSize = 10f }
+        permissionRow.addView(roleButton, LinearLayout.LayoutParams(0, dp(36), 1f).apply { marginEnd = dp(5); topMargin = dp(5) })
         roleButton.setOnClickListener { requestScreeningRole() }
-
-        contactsButton = secondaryButton("Kontaktlarga ruxsat berish")
-        accessCard.addView(contactsButton, fullWidth().apply { topMargin = dp(8) })
+        contactsButton = secondaryButton("Kontaktlar ruxsati").apply { background = rounded(Color.rgb(239, 228, 255), 10); setTextColor(Color.rgb(108, 72, 151)); textSize = 10f }
+        permissionRow.addView(contactsButton, LinearLayout.LayoutParams(0, dp(36), 1f).apply { marginStart = dp(5); topMargin = dp(5) })
         contactsButton.setOnClickListener { requestContactsPermissionIfNeeded(force = true) }
+        accessCard.addView(permissionRow, fullWidth())
 
         val listCard = card()
-        root.addView(listCard, fullWidth().apply { topMargin = dp(14) })
+        root.addView(listCard, fullWidth().apply { topMargin = dp(7) })
         listCard.addView(label("WHITELIST", 17f, ink, true))
         listCard.addView(label("Faqat quyidagi raqamlar qo‘ng‘iroq qila oladi.", 13f, muted, false).apply {
             setPadding(0, dp(4), 0, dp(12))
@@ -203,7 +208,7 @@ class MainActivity : Activity() {
 
         val listScroll = ScrollView(this).apply {
             isFillViewport = true
-            isNestedScrollingEnabled = true
+            isNestedScrollingEnabled = false
             overScrollMode = ScrollView.OVER_SCROLL_IF_CONTENT_SCROLLS
         }
         listContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -226,15 +231,15 @@ class MainActivity : Activity() {
         countText.text = "WHITELIST RAQAMLARI: ${PhoneRules.getNumbers(this).size}"
         filterButton.text = if (enabled) "HIMOYANI O‘CHIRISH" else "HIMOYANI YOQISH"
         filterButton.background = rounded(if (enabled) red else teal, 14)
-        roleButton.text = if (roleHeld) "Call Screening roli tanlangan ✓" else "Asosiy qo‘ng‘iroq filtri sifatida tanlash"
-        contactsButton.text = if (contactsGranted) "Kontaktlarga ruxsat berilgan ✓" else "Kontaktlarga ruxsat berish"
+        roleButton.text = if (roleHeld) "Qo‘ng‘iroq filtri ✓" else "Qo‘ng‘iroq filtrini tanlash"
+        contactsButton.text = if (contactsGranted) "Kontaktlar ✓" else "Kontaktlarga ruxsat"
         val scheduleOn = PhoneRules.isScheduleEnabled(this)
         scheduleCheck.isChecked = scheduleOn
         val st = PhoneRules.getScheduleStart(this)
         val en = PhoneRules.getScheduleEnd(this)
         startTimeButton.text = "YOQISH: %02d:%02d".format(st.first, st.second)
         endTimeButton.text = "O‘CHIRISH: %02d:%02d".format(en.first, en.second)
-        scheduleText.text = if (scheduleOn) "Jadval faol. Belgilangan vaqtlarda himoya avtomatik boshqariladi." else "Jadval o‘chiq. Himoyani qo‘lda boshqarishingiz mumkin."
+        scheduleText.text = if (scheduleOn) "Jadval faol" else "Jadval o‘chiq"
         startTimeButton.isEnabled = !scheduleOn
         endTimeButton.isEnabled = !scheduleOn
 
@@ -353,21 +358,97 @@ class MainActivity : Activity() {
             toast("Telefon kontaktlarida raqam topilmadi")
             return
         }
-        val labels = contacts.map { "${it.name}   ·   ${it.number}" }.toTypedArray()
-        val checked = BooleanArray(contacts.size) { i -> PhoneRules.isAllowed(this, contacts[i].number) }
-        AlertDialog.Builder(this)
-            .setTitle("Kontaktlarni tanlang")
-            .setMultiChoiceItems(labels, checked) { _, which, isChecked -> checked[which] = isChecked }
+
+        val chosen = mutableSetOf<String>()
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(8), dp(16), dp(4))
+        }
+        val search = EditText(this).apply {
+            hint = "Ism yoki telefon raqamini qidiring"
+            textSize = 14f
+            setSingleLine(true)
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            background = rounded(Color.rgb(235, 243, 248), 12)
+        }
+        panel.addView(search, fullWidth())
+        val summary = label("Kontaktni tanlang. Oldin qo‘shilganlar alohida ko‘rsatiladi.", 11f, muted, false)
+        panel.addView(summary.apply { setPadding(0, dp(6), 0, dp(6)) })
+        val resultsScroll = ScrollView(this).apply { isFillViewport = true }
+        val rows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        resultsScroll.addView(rows)
+        panel.addView(resultsScroll, LinearLayout.LayoutParams(-1, dp(390)))
+
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Kontaktlardan tanlash")
+            .setView(panel)
             .setNegativeButton("BEKOR QILISH", null)
-            .setPositiveButton("TANLANGANLARNI QO‘SHISH") { _, _ ->
+            .setPositiveButton("TANLANGANLARNI QO‘SHISH", null)
+            .create()
+
+        fun renderRows(queryText: String = "") {
+            rows.removeAllViews()
+            val query = queryText.trim().lowercase()
+            val filtered = contacts.filter {
+                it.name.lowercase().contains(query) || it.number.filter(Char::isDigit).contains(query.filter(Char::isDigit))
+            }
+            filtered.forEach { contact ->
+                val normalized = PhoneRules.normalize(contact.number)
+                val alreadyAdded = PhoneRules.isAllowed(this, contact.number)
+                val row = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(dp(8), dp(9), dp(8), dp(9))
+                    background = rounded(if (alreadyAdded) Color.rgb(237, 247, 244) else Color.WHITE, 10, Color.rgb(225, 232, 239))
+                    alpha = if (alreadyAdded) 0.78f else 1f
+                }
+                val avatar = TextView(this).apply {
+                    text = contact.name.firstOrNull()?.uppercaseChar()?.toString() ?: "?"
+                    textSize = 17f
+                    typeface = Typeface.DEFAULT_BOLD
+                    gravity = Gravity.CENTER
+                    setTextColor(Color.rgb(20, 112, 132))
+                    background = rounded(Color.rgb(218, 239, 244), 24)
+                }
+                row.addView(avatar, LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginEnd = dp(10) })
+                val textCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                textCol.addView(label(contact.name, 14f, ink, true))
+                textCol.addView(label(contact.number, 12f, muted, false).apply { setPadding(0, dp(2), 0, 0) })
+                row.addView(textCol, LinearLayout.LayoutParams(0, -2, 1f))
+                val state = label(if (alreadyAdded) "WHITELISTDA" else if (chosen.contains(normalized)) "TANLANDI" else "TANLASH", 10f,
+                    if (alreadyAdded) Color.rgb(31, 137, 103) else if (chosen.contains(normalized)) teal else muted, true)
+                row.addView(state)
+                if (!alreadyAdded) {
+                    row.setOnClickListener {
+                        if (!chosen.add(normalized)) chosen.remove(normalized)
+                        renderRows(search.text.toString())
+                        summary.text = "Yangi tanlanganlar: ${chosen.size} ta"
+                    }
+                }
+                rows.addView(row, fullWidth().apply { bottomMargin = dp(5) })
+                val separator = android.view.View(this).apply { setBackgroundColor(Color.rgb(232, 237, 242)) }
+                rows.addView(separator, LinearLayout.LayoutParams(-1, dp(1)).apply { bottomMargin = dp(4) })
+            }
+            if (filtered.isEmpty()) rows.addView(label("Kontakt topilmadi", 13f, muted, false).apply { setPadding(dp(8), dp(16), dp(8), dp(16)) })
+        }
+        search.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { renderRows(s?.toString().orEmpty()) }
+            override fun afterTextChanged(s: android.text.Editable?) {}
+        })
+        renderRows()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 var added = 0
-                contacts.forEachIndexed { index, contact ->
-                    if (checked[index] && PhoneRules.addNumber(this, contact.number, contact.name)) added++
+                contacts.forEach { contact ->
+                    if (chosen.contains(PhoneRules.normalize(contact.number)) && PhoneRules.addNumber(this, contact.number, contact.name)) added++
                 }
                 toast("$added ta kontakt whitelist’ga qo‘shildi")
+                dialog.dismiss()
                 refreshScreen()
             }
-            .show()
+        }
+        dialog.show()
     }
 
     private fun showTimePicker(isStart: Boolean) {
@@ -445,7 +526,7 @@ class MainActivity : Activity() {
     private fun card() = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         background = rounded(Color.WHITE, 18, Color.rgb(229, 235, 241))
-        setPadding(dp(16), dp(16), dp(16), dp(16))
+        setPadding(dp(12), dp(10), dp(12), dp(10))
     }
 
     private fun label(value: String, size: Float, color: Int, bold: Boolean) =
