@@ -24,13 +24,14 @@ internal object PhoneRules {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getStringSet(KEY_NUMBERS, emptySet())?.toSet() ?: emptySet()
 
-    fun addNumber(context: Context, raw: String): Boolean {
+    fun addNumber(context: Context, raw: String, displayName: String? = null): Boolean {
         val number = normalize(raw)
         if (number.length !in 9..15) return false
         val updated = getNumbers(context).toMutableSet()
         updated.add(number)
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit().putStringSet(KEY_NUMBERS, updated).apply()
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        prefs.edit().putStringSet(KEY_NUMBERS, updated).apply()
+        if (!displayName.isNullOrBlank()) prefs.edit().putString("contact_name_$number", displayName).apply()
         return true
     }
 
@@ -38,7 +39,18 @@ internal object PhoneRules {
         val updated = getNumbers(context).toMutableSet()
         updated.remove(number)
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit().putStringSet(KEY_NUMBERS, updated).apply()
+            .edit().putStringSet(KEY_NUMBERS, updated).remove("contact_name_$number").apply()
+    }
+
+    fun getDisplayName(context: Context, number: String): String? =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("contact_name_$number", null)
+
+    fun removeNumbers(context: Context, numbers: Set<String>) {
+        val updated = getNumbers(context).toMutableSet()
+        updated.removeAll(numbers)
+        val editor = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putStringSet(KEY_NUMBERS, updated)
+        numbers.forEach { editor.remove("contact_name_$it") }
+        editor.apply()
     }
 
     fun isEnabled(context: Context): Boolean =

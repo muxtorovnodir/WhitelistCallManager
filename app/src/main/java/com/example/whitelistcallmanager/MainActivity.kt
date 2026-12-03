@@ -2,6 +2,7 @@ package com.example.whitelistcallmanager
 
 import android.Manifest
 import android.app.Activity
+import android.app.AlertDialog
 import android.app.TimePickerDialog
 import android.app.role.RoleManager
 import android.content.Context
@@ -21,6 +22,7 @@ import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.HorizontalScrollView
 import android.widget.TextView
 import android.widget.Toast
 
@@ -37,6 +39,8 @@ class MainActivity : Activity() {
     private lateinit var statusDetails: TextView
     private lateinit var countText: TextView
     private lateinit var listContainer: LinearLayout
+    private val selectedForRemoval = mutableSetOf<String>()
+    private lateinit var bulkRemoveButton: Button
     private lateinit var numberInput: EditText
     private lateinit var filterButton: Button
     private lateinit var roleButton: Button
@@ -45,6 +49,9 @@ class MainActivity : Activity() {
     private lateinit var scheduleText: TextView
     private lateinit var startTimeButton: Button
     private lateinit var endTimeButton: Button
+    private lateinit var searchInput: EditText
+    private lateinit var letterContainer: LinearLayout
+    private var selectedLetter: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -156,13 +163,52 @@ class MainActivity : Activity() {
         listCard.addView(chooseContactButton, fullWidth().apply { topMargin = dp(8) })
         chooseContactButton.setOnClickListener {
             if (checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED) {
-                val pick = Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI)
-                startActivityForResult(pick, REQUEST_PICK_CONTACT)
+                showMultiContactPicker()
             } else requestContactsPermissionIfNeeded(force = true)
         }
 
+        searchInput = EditText(this).apply {
+            hint = "Kontakt yoki raqamni qidirish..."
+            textSize = 14f
+            setSingleLine(true)
+            inputType = android.text.InputType.TYPE_CLASS_TEXT
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            background = rounded(Color.rgb(235, 241, 247), 12)
+            addTextChangedListener(object : android.text.TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { refreshListOnly() }
+                override fun afterTextChanged(s: android.text.Editable?) {}
+            })
+        }
+        listCard.addView(searchInput, fullWidth().apply { topMargin = dp(10) })
+
+        val lettersScroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
+        letterContainer = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        lettersScroll.addView(letterContainer)
+        listCard.addView(lettersScroll, fullWidth().apply { topMargin = dp(8) })
+        buildLetterFilters()
+
+        bulkRemoveButton = secondaryButton("BELGILANGANLARNI O‘CHIRISH")
+        listCard.addView(bulkRemoveButton, fullWidth().apply { topMargin = dp(8) })
+        bulkRemoveButton.setOnClickListener {
+            if (selectedForRemoval.isEmpty()) toast("Avval o‘chiriladigan raqamlarni belgilang")
+            else {
+                val count = selectedForRemoval.size
+                PhoneRules.removeNumbers(this, selectedForRemoval.toSet())
+                selectedForRemoval.clear()
+                toast("$count ta raqam o‘chirildi")
+                refreshScreen()
+            }
+        }
+
+        val listScroll = ScrollView(this).apply {
+            isFillViewport = true
+            isNestedScrollingEnabled = true
+            overScrollMode = ScrollView.OVER_SCROLL_IF_CONTENT_SCROLLS
+        }
         listContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        listCard.addView(listContainer, fullWidth().apply { topMargin = dp(12) })
+        listScroll.addView(listContainer)
+        listCard.addView(listScroll, LinearLayout.LayoutParams(-1, dp(300)).apply { topMargin = dp(12) })
 
         refreshScreen()
     }
@@ -192,38 +238,136 @@ class MainActivity : Activity() {
         startTimeButton.isEnabled = !scheduleOn
         endTimeButton.isEnabled = !scheduleOn
 
+        refreshListOnly()
+
+        if (enabled && (!roleHeld || !contactsGranted)) {
+            statusDetails.append("\n\nDIQQAT: To‘liq himoya uchun ikkala ruxsat ham kerak.")
+        }
+    }
+
+    private fun buildLetterFilters() {
+        val letters = listOf("Barchasi") + ('A'..'Z').map { it.toString() }
+        letterContainer.removeAllViews()
+        letters.forEach { letter ->
+            val button = secondaryButton(letter).apply {
+                textSize = 11f
+                minWidth = dp(42)
+                setPadding(dp(9), dp(3), dp(9), dp(3))
+                background = rounded(if ((letter == "Barchasi" && selectedLetter == null) || letter == selectedLetter) teal else Color.rgb(235, 241, 247), 18)
+                setTextColor(if ((letter == "Barchasi" && selectedLetter == null) || letter == selectedLetter) Color.WHITE else navy)
+                setOnClickListener {
+                    selectedLetter = if (letter == "Barchasi") null else letter
+                    buildLetterFilters()
+                    refreshListOnly()
+                }
+            }
+            letterContainer.addView(button, LinearLayout.LayoutParams(-2, dp(38)).apply { marginEnd = dp(5) })
+        }
+    }
+
+    private fun refreshListOnly() {
+        if (!::listContainer.isInitialized) return
         listContainer.removeAllViews()
-        val numbers = PhoneRules.getNumbers(this).sorted()
+        val query = if (::searchInput.isInitialized) searchInput.text.toString().trim().lowercase() else ""
+        val all = PhoneRules.getNumbers(this).sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { PhoneRules.getDisplayName(this, it) ?: it })
+        val numbers = all.filter { number ->
+            val name = PhoneRules.getDisplayName(this, number).orEmpty()
+            val matchesQuery = query.isBlank() || name.lowercase().contains(query) || number.contains(query.filter(Char::isDigit))
+            val first = name.firstOrNull()?.uppercaseChar()?.toString()
+            val matchesLetter = selectedLetter == null || first == selectedLetter
+            matchesQuery && matchesLetter
+        }
+        bulkRemoveButton.isEnabled = selectedForRemoval.isNotEmpty()
+        bulkRemoveButton.text = if (selectedForRemoval.isEmpty()) "BELGILANGANLARNI O‘CHIRISH" else "${selectedForRemoval.size} TA TANLANGANINI O‘CHIRISH"
         if (numbers.isEmpty()) {
-            listContainer.addView(label("Ro‘yxat hozircha bo‘sh. Himoya yoqilganida barcha raqamlar rad etiladi.", 13f, muted, false))
+            listContainer.addView(label(if (all.isEmpty()) "Ro‘yxat hozircha bo‘sh." else "Qidiruv bo‘yicha kontakt topilmadi.", 13f, muted, false))
         }
         numbers.forEach { number ->
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 background = rounded(Color.WHITE, 12, Color.rgb(229, 235, 241))
-                setPadding(dp(12), dp(8), dp(8), dp(8))
+                setPadding(dp(7), dp(6), dp(8), dp(6))
             }
-            row.addView(label("+$number", 15f, ink, true), LinearLayout.LayoutParams(0, -2, 1f))
+            val check = CheckBox(this).apply {
+                isChecked = selectedForRemoval.contains(number)
+                setOnCheckedChangeListener { _, checked ->
+                    if (checked) selectedForRemoval.add(number) else selectedForRemoval.remove(number)
+                    bulkRemoveButton.text = if (selectedForRemoval.isEmpty()) "BELGILANGANLARNI O‘CHIRISH" else "${selectedForRemoval.size} TA TANLANGANINI O‘CHIRISH"
+                    bulkRemoveButton.isEnabled = selectedForRemoval.isNotEmpty()
+                }
+            }
+            row.addView(check)
+            val displayName = PhoneRules.getDisplayName(this, number)
+            val title = if (displayName.isNullOrBlank()) "+$number" else displayName
+            val detail = if (displayName.isNullOrBlank()) "" else "+$number"
+            val textColumn = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            textColumn.addView(label(title, 14f, ink, true))
+            if (detail.isNotBlank()) textColumn.addView(label(detail, 12f, muted, false))
+            row.addView(textColumn, LinearLayout.LayoutParams(0, -2, 1f))
             val remove = Button(this).apply {
                 text = "O‘CHIRISH"
-                textSize = 11f
+                textSize = 10f
                 setTextColor(red)
                 isAllCaps = false
                 background = rounded(Color.rgb(255, 239, 239), 9)
-                setPadding(dp(8), 0, dp(8), 0)
+                setPadding(dp(6), 0, dp(6), 0)
                 setOnClickListener {
+                    selectedForRemoval.remove(number)
                     PhoneRules.removeNumber(this@MainActivity, number)
-                    refreshScreen()
+                    refreshListOnly()
+                    countText.text = "WHITELIST RAQAMLARI: ${PhoneRules.getNumbers(this@MainActivity).size}"
                 }
             }
-            row.addView(remove, LinearLayout.LayoutParams(-2, dp(40)))
-            listContainer.addView(row, fullWidth().apply { bottomMargin = dp(7) })
+            row.addView(remove, LinearLayout.LayoutParams(-2, dp(38)))
+            listContainer.addView(row, fullWidth().apply { bottomMargin = dp(6) })
         }
+    }
 
-        if (enabled && (!roleHeld || !contactsGranted)) {
-            statusDetails.append("\n\nDIQQAT: To‘liq himoya uchun ikkala ruxsat ham kerak.")
+    private data class ContactPhone(val name: String, val number: String)
+
+    private fun showMultiContactPicker() {
+        val contacts = mutableListOf<ContactPhone>()
+        val seen = mutableSetOf<String>()
+        val projection = arrayOf(
+            ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+            ContactsContract.CommonDataKinds.Phone.NUMBER
+        )
+        contentResolver.query(
+            ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+            projection, null, null,
+            "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} COLLATE NOCASE ASC"
+        )?.use { cursor ->
+            val nameIndex = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME)
+            val numberIndex = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.NUMBER)
+            while (cursor.moveToNext()) {
+                val name = cursor.getString(nameIndex)?.trim().orEmpty()
+                val number = cursor.getString(numberIndex)?.trim().orEmpty()
+                val normalized = PhoneRules.normalize(number)
+                if (name.isNotBlank() && normalized.length in 9..15 && seen.add(normalized)) {
+                    contacts.add(ContactPhone(name, number))
+                }
+            }
         }
+        if (contacts.isEmpty()) {
+            toast("Telefon kontaktlarida raqam topilmadi")
+            return
+        }
+        val labels = contacts.map { "${it.name}   ·   ${it.number}" }.toTypedArray()
+        val checked = BooleanArray(contacts.size) { i -> PhoneRules.isAllowed(this, contacts[i].number) }
+        AlertDialog.Builder(this)
+            .setTitle("Kontaktlarni tanlang")
+            .setMultiChoiceItems(labels, checked) { _, which, isChecked -> checked[which] = isChecked }
+            .setNegativeButton("BEKOR QILISH", null)
+            .setPositiveButton("TANLANGANLARNI QO‘SHISH") { _, _ ->
+                var added = 0
+                contacts.forEachIndexed { index, contact ->
+                    if (checked[index] && PhoneRules.addNumber(this, contact.number, contact.name)) added++
+                }
+                toast("$added ta kontakt whitelist’ga qo‘shildi")
+                refreshScreen()
+            }
+            .show()
     }
 
     private fun showTimePicker(isStart: Boolean) {

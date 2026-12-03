@@ -1,15 +1,23 @@
-# Call Guard — Whitelist Call Manager 3.0
+# Call Guard — Whitelist Call Manager 3.2
 
-Android Kotlin project for Samsung Galaxy M32 / Android 10+.
+Android/Kotlin loyihasi (Samsung Galaxy M32 va Android 10+ uchun).
 
-## Features
-- Incoming calls are allowed only for whitelist numbers while protection is enabled.
-- Add numbers manually or select a phone number from Contacts.
-- Daily automatic protection schedule (default 22:00–07:00); times can be changed in the app.
-- Manual protection switch remains available.
-- Contact permission is required for screening saved contacts and selecting contacts.
+## 3.2 yangiliklari
+- Yangi Call Guard qalqon + telefon ikonkasiga ega.
+- Kontaktlardan bir nechta raqamni tanlab, kontakt nomi va raqami bilan whitelist'ga qo'shish.
+- Whitelist alohida balandlikdagi ichki ro'yxatda scroll qilinadi.
+- Kontakt nomi yoki raqam bo'yicha qidirish.
+- A–Z harf filtrlari va alifbo tartibida saralash.
+- Bir nechta raqamni belgilab birdan o'chirish yoki alohida o'chirish.
+- Himoya jadvali va qo'lda boshqarish saqlangan.
 
-## Build
-Run `gradle assembleDebug` with JDK 17 and Android SDK 35. The APK is at `app/build/outputs/apk/debug/app-debug.apk`.
+## GitHub orqali APK yig'ish
+1. Arxivni chiqarib oling.
+2. Ichidagi `.github`, `app`, `build.gradle.kts`, `gradle.properties`, `settings.gradle.kts`, `README.md` fayl/papkalarini mavjud GitHub repository'ning `main` branch'iga yuklang va eski fayllarni almashtiring.
+3. `Actions` bo'limida Build Android APK muvaffaqiyatli tugashini kuting.
+4. Build natijasidagi `WhitelistCallManager-debug-apk` artifact'ni yuklab, ZIP ichidan `app-debug.apk` ni oling.
 
-The schedule uses Android's inexact idle-friendly alarm API. Android may delay an alarm due to battery optimization; it is not guaranteed to execute at the exact minute. Carrier-controlled caller audio/ringback cannot be customized by this app.
+## Muhim Android cheklovlari
+- Kiruvchi qo'ng'iroqlarni filtrlash uchun Call Screening rolini tanlash va kontaktlarga ruxsat berish kerak.
+- Android/ishlab chiqaruvchi batareya optimizatsiyasi jadval ishga tushish vaqtiga ta'sir qilishi mumkin.
+- Operator tarmog'idagi gudok yoki "abonent o'chirilgan" audio xabarini ilova boshqara olmaydi.
