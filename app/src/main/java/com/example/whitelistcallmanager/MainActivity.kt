@@ -1,13 +1,18 @@
 package com.example.whitelistcallmanager
 
+import android.Manifest
 import android.app.Activity
 import android.app.role.RoleManager
+import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
-import android.view.View
+import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -16,121 +21,128 @@ import android.widget.TextView
 import android.widget.Toast
 
 class MainActivity : Activity() {
-    private lateinit var content: LinearLayout
-    private lateinit var statusText: TextView
+    private val navy = Color.rgb(16, 28, 49)
+    private val navy2 = Color.rgb(28, 47, 74)
+    private val teal = Color.rgb(31, 178, 132)
+    private val pale = Color.rgb(239, 245, 249)
+    private val ink = Color.rgb(28, 40, 56)
+    private val muted = Color.rgb(105, 120, 138)
+    private val red = Color.rgb(210, 76, 76)
+
+    private lateinit var statusTitle: TextView
+    private lateinit var statusDetails: TextView
+    private lateinit var countText: TextView
     private lateinit var listContainer: LinearLayout
     private lateinit var numberInput: EditText
+    private lateinit var filterButton: Button
+    private lateinit var roleButton: Button
+    private lateinit var contactsButton: Button
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         buildScreen()
+        requestContactsPermissionIfNeeded()
     }
 
     override fun onResume() {
         super.onResume()
-        if (::content.isInitialized) refreshScreen()
+        if (::listContainer.isInitialized) refreshScreen()
     }
 
     private fun buildScreen() {
-        val outer = LinearLayout(this).apply {
+        val scroll = ScrollView(this).apply { setBackgroundColor(pale) }
+        val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(22), dp(20), dp(20))
+            setPadding(dp(18), dp(22), dp(18), dp(28))
         }
+        scroll.addView(root)
+        setContentView(scroll)
 
-        val scroll = ScrollView(this)
-        content = LinearLayout(this).apply {
+        val header = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(0, 0, 0, dp(12))
+            background = rounded(navy, 22)
+            setPadding(dp(20), dp(20), dp(20), dp(20))
         }
-        scroll.addView(content)
-        outer.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        root.addView(header, fullWidth())
+        header.addView(label("CALL GUARD", 13f, Color.rgb(117, 226, 190), true))
+        header.addView(label("Whitelist Call Manager", 24f, Color.WHITE, true).apply {
+            setPadding(0, dp(7), 0, dp(5))
+        })
+        header.addView(label("Faqat siz ruxsat bergan raqamlar qo‘ng‘iroq qila oladi.", 14f, Color.rgb(215, 225, 238), false))
 
-        val title = TextView(this).apply {
-            text = "Whitelist Call Manager"
-            textSize = 24f
-            typeface = Typeface.DEFAULT_BOLD
+        val statusCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = rounded(navy2, 18)
+            setPadding(dp(18), dp(16), dp(18), dp(16))
         }
-        content.addView(title)
+        root.addView(statusCard, fullWidth().apply { topMargin = dp(14) })
+        statusTitle = label("HIMOYA HOLATI", 13f, Color.rgb(170, 191, 214), true)
+        statusCard.addView(statusTitle)
+        statusDetails = label("", 15f, Color.WHITE, false).apply { setPadding(0, dp(8), 0, 0) }
+        statusCard.addView(statusDetails)
+        countText = label("", 13f, Color.rgb(170, 220, 205), true).apply { setPadding(0, dp(10), 0, 0) }
+        statusCard.addView(countText)
 
-        val subtitle = TextView(this).apply {
-            text = "Faqat siz ruxsat bergan telefon raqamlari qo‘ng‘iroq qila oladi."
-            textSize = 15f
-            setPadding(0, dp(8), 0, dp(18))
+        filterButton = actionButton("HIMOYANI YOQISH", teal)
+        root.addView(filterButton, fullWidth().apply { topMargin = dp(12) })
+        filterButton.setOnClickListener {
+            val next = !PhoneRules.isEnabled(this)
+            PhoneRules.setEnabled(this, next)
+            refreshScreen()
         }
-        content.addView(subtitle)
 
-        statusText = TextView(this).apply {
-            textSize = 16f
-            setPadding(dp(12), dp(12), dp(12), dp(12))
-        }
-        content.addView(statusText)
+        val accessCard = card()
+        root.addView(accessCard, fullWidth().apply { topMargin = dp(14) })
+        accessCard.addView(label("KERAKLI RUXSATLAR", 15f, ink, true))
+        roleButton = secondaryButton("Asosiy qo‘ng‘iroq filtri sifatida tanlash")
+        accessCard.addView(roleButton, fullWidth().apply { topMargin = dp(10) })
+        roleButton.setOnClickListener { requestScreeningRole() }
 
-        val roleButton = Button(this).apply {
-            text = "Asosiy Call Screening ilovasi sifatida tanlash"
-            setOnClickListener { requestScreeningRole() }
-        }
-        content.addView(roleButton, matchWrap())
+        contactsButton = secondaryButton("Kontaktlarga ruxsat berish")
+        accessCard.addView(contactsButton, fullWidth().apply { topMargin = dp(8) })
+        contactsButton.setOnClickListener { requestContactsPermissionIfNeeded(force = true) }
 
-        val toggleButton = Button(this).apply {
-            text = "Filtrlashni yoqish / o‘chirish"
-            setOnClickListener {
-                PhoneRules.setEnabled(this@MainActivity, !PhoneRules.isEnabled(this@MainActivity))
-                refreshScreen()
-            }
-        }
-        content.addView(toggleButton, matchWrap())
-
-        val section = TextView(this).apply {
-            text = "Ruxsat berilgan raqamlar"
-            textSize = 18f
-            typeface = Typeface.DEFAULT_BOLD
-            setPadding(0, dp(22), 0, dp(8))
-        }
-        content.addView(section)
+        val listCard = card()
+        root.addView(listCard, fullWidth().apply { topMargin = dp(14) })
+        listCard.addView(label("WHITELIST", 17f, ink, true))
+        listCard.addView(label("Faqat quyidagi raqamlar qo‘ng‘iroq qila oladi.", 13f, muted, false).apply {
+            setPadding(0, dp(4), 0, dp(12))
+        })
 
         numberInput = EditText(this).apply {
-            hint = "+998901234567"
+            hint = "+998 90 123 45 67"
             textSize = 16f
-            inputType = android.text.InputType.TYPE_CLASS_PHONE
             setSingleLine(true)
+            inputType = android.text.InputType.TYPE_CLASS_PHONE
+            setPadding(dp(12), dp(11), dp(12), dp(11))
+            background = rounded(Color.WHITE, 12, Color.rgb(218, 226, 234))
         }
-        content.addView(numberInput, matchWrap())
+        listCard.addView(numberInput, fullWidth())
 
-        val addButton = Button(this).apply {
-            text = "Raqamni qo‘shish"
-            setOnClickListener {
-                val raw = numberInput.text.toString().trim()
-                if (PhoneRules.addNumber(this@MainActivity, raw)) {
-                    numberInput.text.clear()
-                    Toast.makeText(this@MainActivity, "Raqam qo‘shildi", Toast.LENGTH_SHORT).show()
-                    refreshScreen()
-                } else {
-                    numberInput.error = "To‘liq telefon raqamini kiriting"
-                }
+        val addButton = actionButton("＋  RAQAM QO‘SHISH", navy)
+        listCard.addView(addButton, fullWidth().apply { topMargin = dp(9) })
+        addButton.setOnClickListener {
+            if (PhoneRules.addNumber(this, numberInput.text.toString().trim())) {
+                numberInput.text.clear()
+                (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager)
+                    .hideSoftInputFromWindow(numberInput.windowToken, 0)
+                toast("Raqam whitelist'ga qo‘shildi")
+                refreshScreen()
+            } else {
+                numberInput.error = "Raqamni to‘liq kiriting"
             }
         }
-        content.addView(addButton, matchWrap())
 
-        val hint = TextView(this).apply {
-            text = "Maslahat: raqamlarni xalqaro formatda, masalan +998901234567 ko‘rinishida kiriting."
-            textSize = 13f
-            setPadding(0, dp(6), 0, dp(12))
-        }
-        content.addView(hint)
+        listContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        listCard.addView(listContainer, fullWidth().apply { topMargin = dp(12) })
 
-        listContainer = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-        }
-        content.addView(listContainer)
-
-        val warning = TextView(this).apply {
-            text = "Eslatma: ruxsat berilmagan qo‘ng‘iroqlar avtomatik rad etiladi. Qo‘ng‘iroq qiluvchiga aynan «telefon o‘chiq» degan xabar eshittirish Android ilovasi tomonidan boshqarilmaydi; bu mobil operatorga bog‘liq. Favqulodda va muhim raqamlarni ro‘yxatga qo‘shing."
-            textSize = 13f
-            setPadding(0, dp(20), 0, dp(8))
-        }
-        content.addView(warning)
-
-        setContentView(outer)
+        val note = card()
+        root.addView(note, fullWidth().apply { topMargin = dp(14) })
+        note.addView(label("MUHIM ESLATMA", 14f, ink, true))
+        note.addView(label(
+            "Bloklangan qo‘ng‘iroqni rad etish mumkin, ammo qo‘ng‘iroq qiluvchi eshitadigan gudok yoki ovozni Uzmobile tarmog‘i belgilaydi. Ilova «abonent o‘chirilgan» degan maxsus audio qo‘sha olmaydi.",
+            13f, muted, false
+        ).apply { setPadding(0, dp(7), 0, 0) })
         refreshScreen()
     }
 
@@ -138,79 +150,141 @@ class MainActivity : Activity() {
         val roleHeld = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             getSystemService(RoleManager::class.java).isRoleHeld(RoleManager.ROLE_CALL_SCREENING)
         } else false
+        val contactsGranted = checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
         val enabled = PhoneRules.isEnabled(this)
-        statusText.text = buildString {
-            append(if (enabled) "Filtrlash: YOQILGAN" else "Filtrlash: O‘CHIRILGAN")
-            append("\n")
-            append(if (roleHeld) "Call Screening ruxsati: berilgan" else "Call Screening ruxsati: hali berilmagan")
-            append("\n")
-            append("Ruxsat etilgan raqamlar: ${PhoneRules.getNumbers(this@MainActivity).size}")
-        }
+
+        statusTitle.text = if (enabled) "●  HIMOYA YOQILGAN" else "○  HIMOYA O‘CHIRILGAN"
+        statusTitle.setTextColor(if (enabled) Color.rgb(117, 226, 190) else Color.rgb(255, 196, 120))
+        statusDetails.text = "Call Screening: ${if (roleHeld) "ruxsat berilgan" else "tanlanmagan"}\nKontaktlar: ${if (contactsGranted) "ruxsat berilgan" else "ruxsat berilmagan"}"
+        countText.text = "WHITELIST RAQAMLARI: ${PhoneRules.getNumbers(this).size}"
+        filterButton.text = if (enabled) "HIMOYANI O‘CHIRISH" else "HIMOYANI YOQISH"
+        filterButton.background = rounded(if (enabled) red else teal, 14)
+        roleButton.text = if (roleHeld) "Call Screening roli tanlangan ✓" else "Asosiy qo‘ng‘iroq filtri sifatida tanlash"
+        contactsButton.text = if (contactsGranted) "Kontaktlarga ruxsat berilgan ✓" else "Kontaktlarga ruxsat berish"
 
         listContainer.removeAllViews()
         val numbers = PhoneRules.getNumbers(this).sorted()
         if (numbers.isEmpty()) {
-            listContainer.addView(TextView(this).apply {
-                text = "Hozircha raqam qo‘shilmagan. Ro‘yxat bo‘sh bo‘lsa, barcha kiruvchi qo‘ng‘iroqlar rad etiladi."
-                textSize = 14f
-                setPadding(0, dp(8), 0, dp(8))
-            })
+            listContainer.addView(label("Ro‘yxat hozircha bo‘sh. Himoya yoqilganida barcha raqamlar rad etiladi.", 13f, muted, false))
         }
         numbers.forEach { number ->
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(0, dp(4), 0, dp(4))
+                background = rounded(Color.WHITE, 12, Color.rgb(229, 235, 241))
+                setPadding(dp(12), dp(8), dp(8), dp(8))
             }
-            val label = TextView(this).apply {
-                text = "+$number"
-                textSize = 16f
-            }
-            row.addView(label, LinearLayout.LayoutParams(0, -2, 1f))
+            row.addView(label("+$number", 15f, ink, true), LinearLayout.LayoutParams(0, -2, 1f))
             val remove = Button(this).apply {
-                text = "O‘chirish"
+                text = "O‘CHIRISH"
+                textSize = 11f
+                setTextColor(red)
+                isAllCaps = false
+                background = rounded(Color.rgb(255, 239, 239), 9)
+                setPadding(dp(8), 0, dp(8), 0)
                 setOnClickListener {
                     PhoneRules.removeNumber(this@MainActivity, number)
                     refreshScreen()
                 }
             }
-            row.addView(remove)
-            listContainer.addView(row)
+            row.addView(remove, LinearLayout.LayoutParams(-2, dp(40)))
+            listContainer.addView(row, fullWidth().apply { bottomMargin = dp(7) })
+        }
+
+        if (enabled && (!roleHeld || !contactsGranted)) {
+            statusDetails.append("\n\nDIQQAT: To‘liq himoya uchun ikkala ruxsat ham kerak.")
+        }
+    }
+
+    private fun requestContactsPermissionIfNeeded(force: Boolean = false) {
+        if (checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS), REQUEST_CONTACTS_PERMISSION)
+        } else if (force) {
+            toast("Kontaktlarga ruxsat allaqachon berilgan")
         }
     }
 
     private fun requestScreeningRole() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-            Toast.makeText(this, "Android 10 yoki undan yangi versiya talab qilinadi", Toast.LENGTH_LONG).show()
+            toast("Android 10 yoki undan yangi versiya kerak")
             return
         }
-        val roleManager = getSystemService(RoleManager::class.java)
-        if (roleManager.isRoleAvailable(RoleManager.ROLE_CALL_SCREENING)) {
-            if (roleManager.isRoleHeld(RoleManager.ROLE_CALL_SCREENING)) {
-                Toast.makeText(this, "Ilova allaqachon tanlangan", Toast.LENGTH_SHORT).show()
-            } else {
-                startActivityForResult(
-                    roleManager.createRequestRoleIntent(RoleManager.ROLE_CALL_SCREENING),
-                    REQUEST_SCREENING_ROLE
-                )
-            }
+        val manager = getSystemService(RoleManager::class.java)
+        if (!manager.isRoleAvailable(RoleManager.ROLE_CALL_SCREENING)) {
+            toast("Bu qurilmada Call Screening mavjud emas")
+            return
+        }
+        if (manager.isRoleHeld(RoleManager.ROLE_CALL_SCREENING)) {
+            toast("Call Screening roli allaqachon tanlangan")
         } else {
-            Toast.makeText(this, "Bu qurilmada Call Screening mavjud emas", Toast.LENGTH_LONG).show()
+            startActivityForResult(manager.createRequestRoleIntent(RoleManager.ROLE_CALL_SCREENING), REQUEST_SCREENING_ROLE)
         }
     }
 
-    @Deprecated("Deprecated by Android, retained for broad device compatibility")
+    @Deprecated("Deprecated API retained for Android compatibility")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == REQUEST_SCREENING_ROLE) refreshScreen()
     }
 
-    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
-    private fun matchWrap() = LinearLayout.LayoutParams(-1, -2).apply {
-        bottomMargin = dp(6)
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQUEST_CONTACTS_PERMISSION) {
+            refreshScreen()
+            if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                toast("Kontaktlarga ruxsat berildi")
+            } else {
+                toast("Ruxsat berilmadi: saqlangan kontaktlar filtrdan chetda qolishi mumkin")
+            }
+        }
     }
+
+    private fun card() = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        background = rounded(Color.WHITE, 18, Color.rgb(229, 235, 241))
+        setPadding(dp(16), dp(16), dp(16), dp(16))
+    }
+
+    private fun label(value: String, size: Float, color: Int, bold: Boolean) =
+        TextView(this).apply {
+            text = value
+            textSize = size
+            setTextColor(color)
+            if (bold) typeface = Typeface.DEFAULT_BOLD
+        }
+
+    private fun actionButton(value: String, color: Int) = Button(this).apply {
+        text = value
+        textSize = 14f
+        isAllCaps = false
+        setTextColor(Color.WHITE)
+        typeface = Typeface.DEFAULT_BOLD
+        background = rounded(color, 14)
+        setPadding(dp(12), dp(7), dp(12), dp(7))
+    }
+
+    private fun secondaryButton(value: String) = Button(this).apply {
+        text = value
+        textSize = 13f
+        isAllCaps = false
+        setTextColor(navy)
+        background = rounded(Color.rgb(235, 241, 247), 12)
+        setPadding(dp(10), dp(5), dp(10), dp(5))
+    }
+
+    private fun rounded(color: Int, radius: Int, stroke: Int? = null) =
+        GradientDrawable().apply {
+            setColor(color)
+            cornerRadius = dp(radius).toFloat()
+            if (stroke != null) setStroke(dp(1), stroke)
+        }
+
+    private fun fullWidth() = LinearLayout.LayoutParams(-1, -2)
+    private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
+    private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_LONG).show()
 
     companion object {
         private const val REQUEST_SCREENING_ROLE = 501
+        private const val REQUEST_CONTACTS_PERMISSION = 502
     }
 }

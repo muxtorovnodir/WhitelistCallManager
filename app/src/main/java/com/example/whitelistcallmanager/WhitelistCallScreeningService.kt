@@ -3,15 +3,18 @@ package com.example.whitelistcallmanager
 import android.telecom.Call
 import android.telecom.CallScreeningService
 
+/**
+ * Whitelist-only incoming call screening.
+ * Android passes saved-contact calls to this service only when READ_CONTACTS
+ * permission has been granted to this app.
+ */
 class WhitelistCallScreeningService : CallScreeningService() {
     override fun onScreenCall(details: Call.Details) {
-        // Only filter incoming calls. Never interfere with outgoing calls.
         if (details.callDirection != Call.Details.DIRECTION_INCOMING) {
             respondToCall(details, CallResponse.Builder().build())
             return
         }
 
-        // If the user temporarily disables filtering, allow all calls.
         if (!PhoneRules.isEnabled(this)) {
             respondToCall(details, CallResponse.Builder().build())
             return
@@ -23,8 +26,7 @@ class WhitelistCallScreeningService : CallScreeningService() {
         if (allowed) {
             respondToCall(details, CallResponse.Builder().build())
         } else {
-            // Reject the call. Android/network behavior determines what the
-            // caller hears; this cannot force an "phone switched off" message.
+            // Caller audio/ringback is controlled by Android and the carrier.
             val response = CallResponse.Builder()
                 .setDisallowCall(true)
                 .setRejectCall(true)
