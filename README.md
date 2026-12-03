@@ -1,19 +1,14 @@
-# Call Guard 3.4
+# Call Guard — Whitelist Call Manager 3.5
 
-Android Kotlin application for managing an incoming-call whitelist.
+Android Kotlin project for managing an incoming-call whitelist.
 
-## 3.4 updates
-- Compressed the status, schedule, permission and whitelist-entry sections so whitelist entries appear higher on the first screen.
-- Kept the whitelist entries in their own bounded scroll area.
-- Moved contact-provider loading off the UI thread to prevent the picker from freezing while Samsung Contacts data is read.
-- Added a short search debounce and in-memory filtering by contact name or phone digits.
-- Contact selection updates the selected row immediately instead of rebuilding the entire contact list after each tap.
-- Existing whitelist contacts remain marked as `WHITELISTDA` and cannot be added again.
+## 3.5 updates
+- Fixed whitelist scrolling inside the main screen: the inner list now receives touch gestures and supports smooth scrolling independently of the page.
+- Replaced the tall, vertically stacked contact-picker actions with compact side-by-side buttons: **＋ Tanlanganlarni qo‘shish** and **✕ Bekor qilish**.
+- Preserved contact search, multi-select, duplicate prevention, scheduling, and whitelist management from 3.4.
 
 ## Build
-The GitHub Actions workflow builds a debug APK using Gradle. Open **Actions**, select the latest successful run, then download the `WhitelistCallManager-debug-apk` artifact.
+The GitHub Actions workflow builds a debug APK with `gradle assembleDebug`. After uploading the project contents to the existing `main` branch, check **Actions** and download the artifact only if the run succeeds.
 
-## Notes
-- Android 10+ is required for the Call Screening role.
-- Grant both the Call Screening role and Contacts permission for the intended filtering behavior.
-- Android and carrier behavior can limit screening of private/hidden caller IDs and caller-side announcements.
+## Android notes
+The app requires the Android Call Screening role and Contacts permission for full whitelist screening behavior. Android/carrier controls caller-side announcements and ringback behavior.

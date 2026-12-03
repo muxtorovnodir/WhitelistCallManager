@@ -215,8 +215,20 @@ class MainActivity : Activity() {
 
         val listScroll = ScrollView(this).apply {
             isFillViewport = true
-            isNestedScrollingEnabled = false
+            isNestedScrollingEnabled = true
+            isSmoothScrollingEnabled = true
             overScrollMode = ScrollView.OVER_SCROLL_IF_CONTENT_SCROLLS
+            // The whitelist is inside the main page ScrollView. Keep touch gestures
+            // inside this list so the inner list can scroll independently.
+            setOnTouchListener { view, event ->
+                when (event.actionMasked) {
+                    android.view.MotionEvent.ACTION_DOWN,
+                    android.view.MotionEvent.ACTION_MOVE -> view.parent?.requestDisallowInterceptTouchEvent(true)
+                    android.view.MotionEvent.ACTION_UP,
+                    android.view.MotionEvent.ACTION_CANCEL -> view.parent?.requestDisallowInterceptTouchEvent(false)
+                }
+                false
+            }
         }
         listContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         listScroll.addView(listContainer)
@@ -357,11 +369,37 @@ class MainActivity : Activity() {
         resultsScroll.addView(rows)
         panel.addView(resultsScroll, LinearLayout.LayoutParams(-1, dp(390)))
 
+        // Compact, clearly separated action buttons on one horizontal row.
+        val actionRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(0, dp(8), 0, dp(2))
+        }
+        val addSelectedButton = Button(this).apply {
+            text = "＋  Tanlanganlarni qo‘shish"
+            textSize = 11f
+            isAllCaps = false
+            setTextColor(Color.WHITE)
+            background = rounded(teal, 10)
+            minHeight = dp(42)
+            setPadding(dp(8), 0, dp(8), 0)
+        }
+        val cancelButton = Button(this).apply {
+            text = "✕  Bekor qilish"
+            textSize = 11f
+            isAllCaps = false
+            setTextColor(navy)
+            background = rounded(Color.rgb(235, 241, 247), 10)
+            minHeight = dp(42)
+            setPadding(dp(8), 0, dp(8), 0)
+        }
+        actionRow.addView(addSelectedButton, LinearLayout.LayoutParams(0, dp(44), 1.35f).apply { marginEnd = dp(5) })
+        actionRow.addView(cancelButton, LinearLayout.LayoutParams(0, dp(44), 0.85f).apply { marginStart = dp(5) })
+        panel.addView(actionRow, fullWidth())
+
         val dialog = AlertDialog.Builder(this)
             .setTitle("Kontaktlardan tanlash")
             .setView(panel)
-            .setNegativeButton("BEKOR QILISH", null)
-            .setPositiveButton("TANLANGANLARNI QO‘SHISH", null)
             .create()
 
         fun renderRows(queryText: String = "") {
@@ -435,17 +473,20 @@ class MainActivity : Activity() {
             override fun afterTextChanged(s: android.text.Editable?) {}
         })
 
-        dialog.setOnShowListener {
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                var added = 0
-                contacts.filter { chosen.contains(PhoneRules.normalize(it.number)) }.forEach { contact ->
-                    if (PhoneRules.addNumber(this, contact.number, contact.name)) added++
-                }
-                toast("$added ta kontakt whitelist’ga qo‘shildi")
-                dialog.dismiss()
-                refreshScreen()
+        addSelectedButton.setOnClickListener {
+            if (chosen.isEmpty()) {
+                toast("Avval kontaktlarni tanlang")
+                return@setOnClickListener
             }
+            var added = 0
+            contacts.filter { chosen.contains(PhoneRules.normalize(it.number)) }.forEach { contact ->
+                if (PhoneRules.addNumber(this, contact.number, contact.name)) added++
+            }
+            toast("$added ta kontakt whitelist’ga qo‘shildi")
+            dialog.dismiss()
+            refreshScreen()
         }
+        cancelButton.setOnClickListener { dialog.dismiss() }
         dialog.show()
 
         // Contacts provider can be slow on Samsung devices; never query it on the UI thread.
