@@ -2,6 +2,7 @@ package com.example.whitelistcallmanager
 
 import android.Manifest
 import android.app.Activity
+import android.app.TimePickerDialog
 import android.app.role.RoleManager
 import android.content.Context
 import android.content.Intent
@@ -9,11 +10,14 @@ import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.provider.ContactsContract
+import android.database.Cursor
 import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -37,6 +41,10 @@ class MainActivity : Activity() {
     private lateinit var filterButton: Button
     private lateinit var roleButton: Button
     private lateinit var contactsButton: Button
+    private lateinit var scheduleCheck: CheckBox
+    private lateinit var scheduleText: TextView
+    private lateinit var startTimeButton: Button
+    private lateinit var endTimeButton: Button
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -58,17 +66,6 @@ class MainActivity : Activity() {
         scroll.addView(root)
         setContentView(scroll)
 
-        val header = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            background = rounded(navy, 22)
-            setPadding(dp(20), dp(20), dp(20), dp(20))
-        }
-        root.addView(header, fullWidth())
-        header.addView(label("CALL GUARD", 13f, Color.rgb(117, 226, 190), true))
-        header.addView(label("Whitelist Call Manager", 24f, Color.WHITE, true).apply {
-            setPadding(0, dp(7), 0, dp(5))
-        })
-        header.addView(label("Faqat siz ruxsat bergan raqamlar qo‘ng‘iroq qila oladi.", 14f, Color.rgb(215, 225, 238), false))
 
         val statusCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -90,6 +87,28 @@ class MainActivity : Activity() {
             PhoneRules.setEnabled(this, next)
             refreshScreen()
         }
+
+        val scheduleCard = card()
+        root.addView(scheduleCard, fullWidth().apply { topMargin = dp(14) })
+        scheduleCard.addView(label("AVTOMATIK JADVAL", 16f, ink, true))
+        scheduleCard.addView(label("Himoya belgilangan vaqtda avtomatik yoqiladi va o‘chadi.", 13f, muted, false).apply { setPadding(0, dp(5), 0, dp(8)) })
+        scheduleCheck = CheckBox(this).apply { text = "Jadvalni faollashtirish"; textSize = 14f; setTextColor(ink) }
+        scheduleCard.addView(scheduleCheck)
+        scheduleCheck.setOnCheckedChangeListener { _, checked ->
+            PhoneRules.setScheduleEnabled(this, checked)
+            if (checked) applyScheduleNow()
+            refreshScreen()
+        }
+        scheduleText = label("", 13f, muted, false).apply { setPadding(0, dp(4), 0, dp(8)) }
+        scheduleCard.addView(scheduleText)
+        val timeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        startTimeButton = secondaryButton("YOQISH: 22:00")
+        endTimeButton = secondaryButton("O‘CHIRISH: 07:00")
+        timeRow.addView(startTimeButton, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(6) })
+        timeRow.addView(endTimeButton, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginStart = dp(6) })
+        scheduleCard.addView(timeRow, fullWidth())
+        startTimeButton.setOnClickListener { showTimePicker(true) }
+        endTimeButton.setOnClickListener { showTimePicker(false) }
 
         val accessCard = card()
         root.addView(accessCard, fullWidth().apply { topMargin = dp(14) })
@@ -133,16 +152,18 @@ class MainActivity : Activity() {
             }
         }
 
+        val chooseContactButton = secondaryButton("KONTAKTLARDAN TANLASH")
+        listCard.addView(chooseContactButton, fullWidth().apply { topMargin = dp(8) })
+        chooseContactButton.setOnClickListener {
+            if (checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED) {
+                val pick = Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI)
+                startActivityForResult(pick, REQUEST_PICK_CONTACT)
+            } else requestContactsPermissionIfNeeded(force = true)
+        }
+
         listContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         listCard.addView(listContainer, fullWidth().apply { topMargin = dp(12) })
 
-        val note = card()
-        root.addView(note, fullWidth().apply { topMargin = dp(14) })
-        note.addView(label("MUHIM ESLATMA", 14f, ink, true))
-        note.addView(label(
-            "Bloklangan qo‘ng‘iroqni rad etish mumkin, ammo qo‘ng‘iroq qiluvchi eshitadigan gudok yoki ovozni Uzmobile tarmog‘i belgilaydi. Ilova «abonent o‘chirilgan» degan maxsus audio qo‘sha olmaydi.",
-            13f, muted, false
-        ).apply { setPadding(0, dp(7), 0, 0) })
         refreshScreen()
     }
 
@@ -161,6 +182,15 @@ class MainActivity : Activity() {
         filterButton.background = rounded(if (enabled) red else teal, 14)
         roleButton.text = if (roleHeld) "Call Screening roli tanlangan ✓" else "Asosiy qo‘ng‘iroq filtri sifatida tanlash"
         contactsButton.text = if (contactsGranted) "Kontaktlarga ruxsat berilgan ✓" else "Kontaktlarga ruxsat berish"
+        val scheduleOn = PhoneRules.isScheduleEnabled(this)
+        scheduleCheck.isChecked = scheduleOn
+        val st = PhoneRules.getScheduleStart(this)
+        val en = PhoneRules.getScheduleEnd(this)
+        startTimeButton.text = "YOQISH: %02d:%02d".format(st.first, st.second)
+        endTimeButton.text = "O‘CHIRISH: %02d:%02d".format(en.first, en.second)
+        scheduleText.text = if (scheduleOn) "Jadval faol. Belgilangan vaqtlarda himoya avtomatik boshqariladi." else "Jadval o‘chiq. Himoyani qo‘lda boshqarishingiz mumkin."
+        startTimeButton.isEnabled = !scheduleOn
+        endTimeButton.isEnabled = !scheduleOn
 
         listContainer.removeAllViews()
         val numbers = PhoneRules.getNumbers(this).sorted()
@@ -196,6 +226,41 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun showTimePicker(isStart: Boolean) {
+        val value = if (isStart) PhoneRules.getScheduleStart(this) else PhoneRules.getScheduleEnd(this)
+        TimePickerDialog(this, { _, hour, minute ->
+            if (isStart) PhoneRules.setScheduleStart(this, hour, minute)
+            else PhoneRules.setScheduleEnd(this, hour, minute)
+            refreshScreen()
+        }, value.first, value.second, true).show()
+    }
+
+    private fun applyScheduleNow() {
+        val now = java.util.Calendar.getInstance()
+        val current = now.get(java.util.Calendar.HOUR_OF_DAY) * 60 + now.get(java.util.Calendar.MINUTE)
+        val st = PhoneRules.getScheduleStart(this).let { it.first * 60 + it.second }
+        val en = PhoneRules.getScheduleEnd(this).let { it.first * 60 + it.second }
+        val active = if (st == en) true else if (st < en) current >= st && current < en else current >= st || current < en
+        PhoneRules.setEnabled(this, active)
+    }
+
+    @Deprecated("Deprecated API retained for Android compatibility")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQUEST_PICK_CONTACT && resultCode == RESULT_OK && data?.data != null) {
+            var cursor: Cursor? = null
+            try {
+                cursor = contentResolver.query(data.data!!, arrayOf(ContactsContract.CommonDataKinds.Phone.NUMBER), null, null, null)
+                if (cursor != null && cursor.moveToFirst()) {
+                    val number = cursor.getString(0)
+                    if (PhoneRules.addNumber(this, number)) toast("Kontakt whitelist'ga qo‘shildi") else toast("Kontakt raqami yaroqsiz")
+                    refreshScreen()
+                }
+            } finally { cursor?.close() }
+        }
+        if (requestCode == REQUEST_SCREENING_ROLE) refreshScreen()
+    }
+
     private fun requestContactsPermissionIfNeeded(force: Boolean = false) {
         if (checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS), REQUEST_CONTACTS_PERMISSION)
@@ -219,12 +284,6 @@ class MainActivity : Activity() {
         } else {
             startActivityForResult(manager.createRequestRoleIntent(RoleManager.ROLE_CALL_SCREENING), REQUEST_SCREENING_ROLE)
         }
-    }
-
-    @Deprecated("Deprecated API retained for Android compatibility")
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == REQUEST_SCREENING_ROLE) refreshScreen()
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
@@ -286,5 +345,6 @@ class MainActivity : Activity() {
     companion object {
         private const val REQUEST_SCREENING_ROLE = 501
         private const val REQUEST_CONTACTS_PERMISSION = 502
+        private const val REQUEST_PICK_CONTACT = 503
     }
 }

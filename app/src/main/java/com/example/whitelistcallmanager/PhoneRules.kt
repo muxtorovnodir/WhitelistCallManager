@@ -6,6 +6,9 @@ internal object PhoneRules {
     private const val PREFS = "call_guard_settings"
     private const val KEY_NUMBERS = "allowed_numbers"
     private const val KEY_ENABLED = "filter_enabled"
+    private const val KEY_SCHEDULE = "schedule_enabled"
+    private const val KEY_START = "schedule_start"
+    private const val KEY_END = "schedule_end"
 
     // Uzbekistan numbers: +998901234567, 998901234567 and 901234567
     // are normalized to the same 12-digit value.
@@ -45,6 +48,29 @@ internal object PhoneRules {
     fun setEnabled(context: Context, enabled: Boolean) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit().putBoolean(KEY_ENABLED, enabled).apply()
+    }
+
+    fun isScheduleEnabled(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_SCHEDULE, false)
+
+    fun setScheduleEnabled(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_SCHEDULE, enabled).apply()
+        ScheduleReceiver.scheduleNext(context)
+    }
+
+    fun getScheduleStart(context: Context): Pair<Int, Int> = getTime(context, KEY_START, 22 * 60)
+    fun getScheduleEnd(context: Context): Pair<Int, Int> = getTime(context, KEY_END, 7 * 60)
+
+    fun setScheduleStart(context: Context, hour: Int, minute: Int) = setTime(context, KEY_START, hour, minute)
+    fun setScheduleEnd(context: Context, hour: Int, minute: Int) = setTime(context, KEY_END, hour, minute)
+
+    private fun getTime(context: Context, key: String, fallback: Int): Pair<Int, Int> {
+        val value = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt(key, fallback)
+        return Pair(value / 60, value % 60)
+    }
+    private fun setTime(context: Context, key: String, hour: Int, minute: Int) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt(key, hour * 60 + minute).apply()
+        if (isScheduleEnabled(context)) ScheduleReceiver.scheduleNext(context)
     }
 
     fun isAllowed(context: Context, incoming: String?): Boolean {
